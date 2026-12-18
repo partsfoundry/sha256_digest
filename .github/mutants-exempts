@@ -9,5 +9,6 @@
 # <reason>` form is still read, with a warning, until helpers/mutants_exempts_convert.py in the
 # template rewrites it.
 
-# Mutation census row carried from the source tree, as counts: caught 148, missed 5, timeout 4, unviable 10.
-# The 5 missed mutant(s) are not listed here because the census did not record which; the first weekly mutation run names each, and each goes below as `<file>:<line> # <reason>`.
+src/lib.rs: replace < with <= in Sha256::update # when bytes.len() == want both branches return want, and the operands differ nowhere else
+src/lib.rs: replace ^ with | in Sha256::compress (3 mutants) # `e & f` and `(!e) & g` share no bit, and Rust binds `^` tighter than `|` so each maj grouping agrees: the three AND terms are disjoint unless all three bits are set, where both groupings still give 1
+src/lib.rs: replace | with ^ in parse_hex # the high nibble is shifted into bits 4..7 and the low nibble occupies bits 0..3, so the operands share no bit

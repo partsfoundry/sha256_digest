@@ -88,7 +88,7 @@ impl Sha256 {
     /// lets a caller hash a region page by page.
     pub fn update(&mut self, mut bytes: &[u8]) {
         self.length_bytes = self.length_bytes.wrapping_add(bytes.len() as u64);
-        while !bytes.is_empty() {
+        if self.filled != 0 {
             let want = 64 - self.filled;
             let take = if bytes.len() < want {
                 bytes.len()
@@ -104,6 +104,15 @@ impl Sha256 {
                 self.filled = 0;
             }
         }
+        let (blocks, rest) = bytes.as_chunks::<64>();
+        for block in blocks {
+            self.compress(block);
+        }
+        if let Some(first) = rest.first() {
+            self.block[0] = *first;
+            self.block[1..rest.len()].copy_from_slice(&rest[1..]);
+            self.filled = rest.len();
+        }
     }
 
     /// Pad, absorb the length, and produce the digest (FIPS 180-4 section 5.1.1: a `0x80` byte,
@@ -111,12 +120,18 @@ impl Sha256 {
     #[must_use]
     pub fn finalize(mut self) -> Digest {
         let bits = self.length_bytes.wrapping_mul(8);
-        self.update(&[0x80]);
-        // `update` just bumped `length_bytes`, but from here only `filled` matters.
-        while self.filled != 56 {
-            self.update(&[0]);
+        // Write the padding directly rather than through `update`: a no-op `update` would make a
+        // loop waiting on `filled` spin forever instead of failing the digest vector.
+        self.block[self.filled] = 0x80;
+        self.filled += 1;
+        if self.filled > 56 {
+            self.block[self.filled..].fill(0);
+            let block = self.block;
+            self.compress(&block);
+            self.block = [0; 64];
+            self.filled = 0;
         }
-        // The bit length goes in directly, not through `update`, so the recursion ends here.
+        self.block[self.filled..56].fill(0);
         self.block[56..64].copy_from_slice(&bits.to_be_bytes());
         let block = self.block;
         self.compress(&block);
@@ -219,14 +234,14 @@ pub fn hex(digest: &Digest) -> [u8; DIGEST_BYTES * 2] {
 /// The label lets a digest from another algorithm, such as a Merkle root, be added beside this one
 /// with its own name.
 ///
-/// Name: provisional 2026-10-07 (UTC), lane/digest-label, with [`digest_text`]. Ratified
-/// 2026-12-18 (UTC).
+/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
+/// [`digest_text`].
 pub const SHA256_LABEL: &str = "sha256";
 
 /// The length of a digest's text form: the label, a colon, 64 hex characters.
 ///
-/// Name: provisional 2026-10-07 (UTC), lane/digest-label, with [`digest_text`]. Ratified
-/// 2026-12-18 (UTC).
+/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
+/// [`digest_text`].
 pub const DIGEST_TEXT_BYTES: usize = SHA256_LABEL.len() + 1 + DIGEST_BYTES * 2;
 
 /// A digest as the text form `sha256:` and 64 lowercase hex characters.
@@ -249,9 +264,8 @@ pub const DIGEST_TEXT_BYTES: usize = SHA256_LABEL.len() + 1 + DIGEST_BYTES * 2;
 /// assert_eq!(parse_digest(text), Ok(d));
 /// ```
 ///
-/// Name: provisional 2026-10-07 (UTC), lane/digest-label, with [`parse_digest`],
-/// [`DigestTextError`], [`SHA256_LABEL`], [`DIGEST_TEXT_BYTES`] and `BadLine`. Ratified
-/// 2026-12-18 (UTC).
+/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
+/// [`parse_digest`], [`DigestTextError`], [`SHA256_LABEL`], [`DIGEST_TEXT_BYTES`] and `BadLine`.
 #[must_use]
 pub fn digest_text(digest: &Digest) -> [u8; DIGEST_TEXT_BYTES] {
     let mut out = [0u8; DIGEST_TEXT_BYTES];
@@ -268,8 +282,8 @@ pub fn digest_text(digest: &Digest) -> [u8; DIGEST_TEXT_BYTES] {
 /// before the label existed, one from a format this reader does not know, and one that is simply
 /// damaged are three different pieces of news.
 ///
-/// Name: provisional 2026-10-07 (UTC), lane/digest-label, with [`digest_text`]. Ratified
-/// 2026-12-18 (UTC).
+/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
+/// [`digest_text`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DigestTextError {
@@ -323,8 +337,8 @@ impl core::error::Error for DigestTextError {}
 /// assert!(parse_digest(&std::format!("sha256:{bare}")).is_ok());
 /// ```
 ///
-/// Name: provisional 2026-10-07 (UTC), lane/digest-label, with [`digest_text`]. Ratified
-/// 2026-12-18 (UTC).
+/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
+/// [`digest_text`].
 pub fn parse_digest(text: &str) -> Result<Digest, DigestTextError> {
     parse_digest_bytes(text.as_bytes())
 }
@@ -396,6 +410,13 @@ mod tests {
                 b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"
             )),
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        );
+        // 55 bytes is the longest message that still pads into one block: the `0x80` byte lands
+        // at index 55 and the length at 56. It pins the padding boundary that a `>` or `>=` on
+        // `filled > 56` separates.
+        assert_eq!(
+            hexed(&sha256(&[b'a'; 55])),
+            "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318"
         );
         // A million 'a's, streamed: the long-message vector, which also catches a length counter
         // that overflows or is fed in bits instead of bytes.
