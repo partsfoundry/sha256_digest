@@ -1,0 +1,24 @@
+Falsifies `verification::every_digest_reads_back_as_itself`.
+
+The defect: the lowercase arm of the hex reader returns one less than it should, `c - b'a' + 9`.
+The uppercase arm beside it stays right, and every digest whose hex uses only the digits 0 to 9
+still reads back, so a test over a handful of hashed strings can pass.
+
+Expected to fail: the harness's `assert_eq!` on the round trip. Any digest with a nibble of ten or
+more is written as a lowercase letter by `hex` and read back one less, so a recorded digest would
+not match the bytes it names.
+
+Region: 1 src/lib.rs parse_hex sha256:7068840beaad6f0741031769cb5129cf7bf7ac095a1b8e6ae06ba72a328d549a
+
+diff --git a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -354,7 +354,7 @@
+     }
+     let nibble = |c: u8| match c {
+         b'0'..=b'9' => Some(c - b'0'),
+-        b'a'..=b'f' => Some(c - b'a' + 10),
++        b'a'..=b'f' => Some(c - b'a' + 9),
+         b'A'..=b'F' => Some(c - b'A' + 10),
+         _ => None,
+     };

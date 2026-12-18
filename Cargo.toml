@@ -1,0 +1,30 @@
+[package]
+name = "sha256_digest"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "A dependency-free SHA-256 implementation and the sha256:<hex> digest text form"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/partsfoundry/sha256_digest"
+readme = "README.md"
+keywords = ["cryptography", "hash", "sha256", "no-std", "digest"]
+categories = ["cryptography", "no-std"]
+publish = false     # a dependency-free hash and text form, for callers that pin it by revision
+
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-none", "aarch64-unknown-none-softfloat", "riscv64imac-unknown-none-elf"]
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_op_in_unsafe_fn = "warn"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+cast_ptr_alignment = "warn"
+ptr_as_ptr = "warn"
+semicolon_if_nothing_returned = "warn"
+manual_let_else = "warn"
+doc_markdown = "warn"
+
+[dependencies]
