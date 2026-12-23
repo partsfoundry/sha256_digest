@@ -6,13 +6,16 @@ private vulnerability reporting, which this repository has enabled. What you get
 person reading the report, not a triage queue.
 
 Two facts about how this code is written are worth knowing before you read it. Most of it was
-written by AI agents working in parallel, with one human reviewing the design and the
-outcomes. And every property the crate claims is a Kani harness in the tree, with a falsification
-patch that shows what turns it red; a report that contradicts a harness is also a bug in the
-harness, and both halves are interesting.
+written by AI agents working in parallel, with one human reviewing the design and the outcomes.
+Two Kani harnesses carry the text form, `every_digest_reads_back_as_itself` and
+`only_a_labeled_sha256_parses`, each with a falsification patch that shows what turns it red; a
+report that contradicts a harness is also a bug in the harness, and both halves are interesting.
+The compression function, the streaming state and the bit-flip check rest on tests alone:
+`matches_the_published_sha256_vectors`, `streaming_in_any_chunking_equals_one_shot` and
+`one_flipped_bit_changes_the_digest`.
 
 ## Supported versions
 
-One line: the newest release. The shared workflows fail a call at an older template release, and
- Dependabot proposes the crate's dependencies weekly, 7 days after each release and a security fix
-at once, so a fix lands as a version bump you can take.
+No version is released and there is no release tag. Use the crate as a git dependency pinned to a
+full commit hash, and update that revision to take a fix. Run `cargo doc --no-deps --open` in a
+checkout to read the interface documentation.
