@@ -40,5 +40,6 @@ parses is exactly `sha256:` and 64 hex characters, with no panic. Each harness h
 falsification patch in `falsifications/`.
 
 The crate has no fuzz target. It holds no `unsafe`, the parser bounds every read and the two
-harnesses cover it, and `parse_hex` checks the length before it indexes, so a fuzz target would
-reach no code the proofs leave open.
+harnesses cover it, and `parse_hex` checks the length before it indexes, so a fuzzer of the parser
+would reach no code the proofs do not already cover. The compression function and the streaming
+state have no proof, so a fuzzer of the public interface would reach code the proofs do not cover.
