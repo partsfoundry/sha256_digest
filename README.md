@@ -51,22 +51,42 @@ Two Kani harnesses carry the text form:
   definition of the text that a catalog, a recipe and a manifest share, so a digest that read back
   as a different value would make a recorded digest useless.
 - `only_a_labeled_sha256_parses` proves that any byte string up to one byte past
-  `DIGEST_TEXT_BYTES` that parses is exactly `sha256:` and 64 hex characters, and that no input
-  panics. It refuses a missing label and a foreign one, and never reads either as a SHA-256.
+  `DIGEST_TEXT_BYTES` that parses is exactly `sha256:` and 64 hex characters, and that no input in
+  that range panics. It refuses a missing label and a foreign one, and never reads either as a
+  SHA-256.
 
 Each harness carries one falsification patch under `falsifications/`, which turns that harness red.
-The compression function has no proof. `matches_the_published_sha256_vectors` pins it to the
-published Federal Information Processing Standards (FIPS) 180-4 vectors and the National Institute
-of Standards and Technology (NIST) Cryptographic Algorithm Validation System (CAVS) vectors.
-`streaming_in_any_chunking_equals_one_shot` pins the streaming state, and
-`one_flipped_bit_changes_the_digest` pins the avalanche property. The text tests cover the round
+The compression function has no proof. `matches_the_published_sha256_vectors` pins it to five
+expected digests: the empty message, `abc`, the 448-bit message, 55 repetitions of `a`, and a
+million repetitions of `a`. The `abc` and 448-bit digests are the National Institute of Standards
+and Technology (NIST) SHA-256 examples in `SHA_All.pdf`. The million-byte digest is the long-message
+example in appendix B.3 of Federal Information Processing Standards (FIPS) publication 180-2. The
+empty-message digest is in the NIST Cryptographic Algorithm Validation System (CAVS) byte-oriented
+`SHA256ShortMsg.rsp` file. The 55-byte digest is the crate's own value for the padding boundary.
+`streaming_in_any_chunking_equals_one_shot` pins the streaming state.
+`one_flipped_bit_changes_the_digest` checks that flipping bit 0 in six bytes of a 200-byte message
+changes the digest; it does not measure how many output bits change. The text tests cover the round
 trip, the refusals, uppercase hex, and each error message.
 
-No fuzz target exists. The crate has no `unsafe`, its only parser has the two harnesses above, and
-`parse_hex` checks the length before it indexes, so a fuzzer would reach no code the proofs do not
-already cover.
+No fuzz target exists. The crate has no `unsafe`, and its only parser has the two harnesses above;
+`parse_hex` checks the length before it indexes, so a fuzzer of the parser would reach no code the
+proofs do not already cover. The compression function and the streaming state have no proof, so a
+fuzzer of the public interface would reach code the proofs do not cover.
 
 ## Building and testing
+
+You need `git` and a Rust toolchain installed with [rustup](https://rustup.rs), at or above the
+minimum version at the foot of this page. `cargo test` also needs a C linker, which rustup does not
+install: on Debian or Ubuntu, `apt install build-essential`; on macOS, `xcode-select --install`.
+
+The crate is not on crates.io and has no release tag. To use it from another project, add a git
+dependency pinned to a revision in `Cargo.toml`, replacing `<revision>` with a full commit hash:
+
+```toml
+sha256_digest = { git = "https://github.com/partsfoundry/sha256_digest", rev = "<revision>" }
+```
+
+Run `cargo doc --no-deps --open` in a checkout to read the interface documentation.
 
 ```sh
 cargo test
@@ -78,26 +98,33 @@ cargo build --lib --target x86_64-unknown-none
 
 ### Running the proofs
 
-Install Kani 0.68.0, then set it up. The setup step downloads a model checker, so it needs network
-access.
+Install Kani 0.68.0, then set it up. The setup step downloads a model checker and installs the
+nightly Rust toolchain Kani builds with, so both need network access. It took about 31 seconds on
+the host described below.
 
 ```sh
 cargo install --locked kani-verifier --version 0.68.0
 cargo kani setup
 ```
 
-The two harnesses take about a minute together, with a peak of about 1.9 GiB of solver memory; the
-two falsification replays took 22.9 seconds and 56.6 seconds. To run one harness, give
-the full module path, because `--exact` refuses a bare name:
+On a Linux x86_64 host with 80 logical processors, `cargo kani` verified both harnesses in about
+3 minutes 11 seconds: about 127 seconds for `only_a_labeled_sha256_parses` and 56 seconds for
+`every_digest_reads_back_as_itself`. Peak resident memory was about 1.5 GiB, and the timings vary
+with the machine and its load. The two falsification replays took about 128 seconds for
+`only_a_labeled_sha256_parses` and about 46 seconds for `every_digest_reads_back_as_itself`.
+
+To run every harness, run `cargo kani` with no `--harness`; a full run prints about 5,000 lines.
+To run one harness, give the full module path, because `--exact` refuses a bare name. One harness
+took about 57 seconds on the same host:
 
 ```sh
 cargo kani --harness verification::every_digest_reads_back_as_itself --exact
 ```
 
-A passing run prints a few lines that look alarming and mean nothing: `use of an unstable feature`,
-`Found the following unsupported constructs`, `aborting path on assume(false)`, checks described as
-unreachable code, and future-compatibility warnings from Kani's toolchain. The answer is the last
-line, `Complete - N successfully verified harnesses, 0 failures, N total.`
+A passing run prints lines that look alarming and mean nothing: `use of an unstable feature`,
+`Found the following unsupported constructs`, `aborting path on assume(false)`, and checks described
+as unreachable code. The answer is the last line, `Complete - N successfully verified harnesses, 0
+failures, N total.`
 
 ### Running one falsification patch
 
@@ -106,14 +133,21 @@ Each harness carries a patch that turns it red. Replay one from the crate root:
 ```sh
 patch -p1 --no-backup-if-mismatch < falsifications/verification.only_a_labeled_sha256_parses.patch
 cargo kani --harness verification::only_a_labeled_sha256_parses --exact   # ends VERIFICATION:- FAILED
-git checkout -- src
+patch -R -p1 --no-backup-if-mismatch < falsifications/verification.only_a_labeled_sha256_parses.patch
 ```
 
-The failing run prints `VERIFICATION:- FAILED` and names the assertion that broke. Restore the
-source with the last line, or the next run still holds the weakened code. A recorder writes the
-patch rather than a hand edit: the shared crate workflows' `falsify.py --record
-verification::only_a_labeled_sha256_parses` writes its hunk headers and `Region:` line from the
-source.
+The failing run prints `VERIFICATION:- FAILED`; Kani prints the failed check as `This is a
+placeholder message; Kani doesn't support message formatted at runtime` and does not name the
+assertion. The head of the patch file names the assertion expected to fail. The last line reverses
+this patch alone, so uncommitted edits elsewhere in `src` stay. On a clean tree, `git checkout -- src`
+also restores the source; the next run needs the source restored.
+
+The shared crate workflows'
+[helpers directory](https://github.com/partsfoundry/crate-workflows/tree/v35/helpers) in
+`partsfoundry/crate-workflows` at v35 holds `falsify.py`, which writes a patch's hunk headers and
+`Region:` line from the source. After a source change moves the patched code, run `falsify.py
+--record verification::only_a_labeled_sha256_parses` from the crate root with that script. To store
+a different weakening, add `--weakening <file>`, where the file holds it as a unified diff.
 
 ## BUGS
 
@@ -121,7 +155,8 @@ source.
   that needs throughput should weigh `sha2` 0.11.3.
 - Nothing allocates: the formatter returns fixed arrays, so a caller that wants a `String` copies
   one more time.
-- No fuzz target exists, for the reasons under "What is proven".
+- No fuzz target exists. The two harnesses cover the parser; nothing fuzzes the compression function
+  or the streaming state, which have no proof.
 - The compression function is not proved. Its correctness rests on the published vectors and the
   bit-flip test, not on a harness.
 
@@ -143,6 +178,7 @@ Rust 1.88. Check it with the toolchain pinned to that release:
 ```sh
 rustup toolchain install 1.88 --profile minimal
 cargo +1.88 test
+rustup target add --toolchain 1.88 aarch64-unknown-none-softfloat
 cargo +1.88 build --lib --target aarch64-unknown-none-softfloat
 ```
 
