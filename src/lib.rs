@@ -9,6 +9,9 @@
 //! The implementation favors a small trusted computing base over throughput: it has no hardware
 //! acceleration, and a caller that needs speed should weigh a crate that does.
 //!
+//! A line that begins `Name:` in this documentation records the date the maintainers approved the
+//! name beside it. It says nothing about what the item does.
+//!
 //! Name: ratified 2026-12-18 (UTC). `sha256_digest` names the algorithm and the value it produces,
 //! and `Digest` is the type it returns.
 
@@ -198,7 +201,7 @@ impl Sha256 {
 /// ```
 /// use sha256_digest::sha256;
 ///
-/// // The FIPS 180-4 vector for "abc", which is what pins this implementation.
+/// // The NIST SHA-256 example for "abc", which is what pins this implementation.
 /// let d = sha256(b"abc");
 /// assert_eq!(
 ///     d[..4],
@@ -234,14 +237,12 @@ pub fn hex(digest: &Digest) -> [u8; DIGEST_BYTES * 2] {
 /// The label lets a digest from another algorithm, such as a Merkle root, be added beside this one
 /// with its own name.
 ///
-/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
-/// [`digest_text`].
+/// Name: ratified 2026-12-18 (UTC).
 pub const SHA256_LABEL: &str = "sha256";
 
 /// The length of a digest's text form: the label, a colon, 64 hex characters.
 ///
-/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
-/// [`digest_text`].
+/// Name: ratified 2026-12-18 (UTC).
 pub const DIGEST_TEXT_BYTES: usize = SHA256_LABEL.len() + 1 + DIGEST_BYTES * 2;
 
 /// A digest as the text form `sha256:` and 64 lowercase hex characters.
@@ -264,8 +265,7 @@ pub const DIGEST_TEXT_BYTES: usize = SHA256_LABEL.len() + 1 + DIGEST_BYTES * 2;
 /// assert_eq!(parse_digest(text), Ok(d));
 /// ```
 ///
-/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
-/// [`parse_digest`], [`DigestTextError`], [`SHA256_LABEL`], [`DIGEST_TEXT_BYTES`] and `BadLine`.
+/// Name: ratified 2026-12-18 (UTC).
 #[must_use]
 pub fn digest_text(digest: &Digest) -> [u8; DIGEST_TEXT_BYTES] {
     let mut out = [0u8; DIGEST_TEXT_BYTES];
@@ -282,8 +282,7 @@ pub fn digest_text(digest: &Digest) -> [u8; DIGEST_TEXT_BYTES] {
 /// before the label existed, one from a format this reader does not know, and one that is simply
 /// damaged are three different pieces of news.
 ///
-/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
-/// [`digest_text`].
+/// Name: ratified 2026-12-18 (UTC).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DigestTextError {
@@ -337,8 +336,7 @@ impl core::error::Error for DigestTextError {}
 /// assert!(parse_digest(&std::format!("sha256:{bare}")).is_ok());
 /// ```
 ///
-/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
-/// [`digest_text`].
+/// Name: ratified 2026-12-18 (UTC).
 pub fn parse_digest(text: &str) -> Result<Digest, DigestTextError> {
     parse_digest_bytes(text.as_bytes())
 }
@@ -387,9 +385,14 @@ mod tests {
 
     use super::*;
 
-    /// The published FIPS 180-4 and NIST Cryptographic Algorithm Validation System (CAVS)
-    /// vectors, **not** self-consistency checks. An implementation that agreed only with itself
-    /// would still produce a digest, while measuring nothing real.
+    /// Five expected SHA-256 digests, **not** self-consistency checks: an implementation that
+    /// agreed only with itself would still produce a digest, while measuring nothing real. The
+    /// `abc` and 448-bit digests are the National Institute of Standards and Technology (NIST)
+    /// SHA-256 examples in `SHA_All.pdf`. The million-byte digest is the long-message example in
+    /// appendix B.3 of Federal Information Processing Standards (FIPS) publication 180-2. The
+    /// empty-message digest is in the NIST Cryptographic Algorithm Validation System (CAVS)
+    /// byte-oriented `SHA256ShortMsg.rsp` file. The 55-byte digest is the crate's own value for the
+    /// padding boundary.
     #[test]
     fn matches_the_published_sha256_vectors() {
         let hexed = |d: &Digest| {
@@ -554,7 +557,10 @@ mod verification {
     #[kani::unwind(72)]
     fn every_digest_reads_back_as_itself() {
         let digest: Digest = kani::any();
-        assert_eq!(parse_digest_bytes(&digest_text(&digest)), Ok(digest));
+        kani::assert(
+            parse_digest_bytes(&digest_text(&digest)) == Ok(digest),
+            "a digest written as text reads back as the same digest",
+        );
     }
 
     /// Falsification: replayable `falsifications/verification.only_a_labeled_sha256_parses.patch`
@@ -570,10 +576,19 @@ mod verification {
         kani::assume(len <= bytes.len());
         let text = &bytes[..len];
         if let Ok(digest) = parse_digest_bytes(text) {
-            assert_eq!(len, DIGEST_TEXT_BYTES);
-            assert_eq!(&text[..SHA256_LABEL.len() + 1], b"sha256:");
+            kani::assert(
+                len == DIGEST_TEXT_BYTES,
+                "a parsed text is exactly DIGEST_TEXT_BYTES bytes long",
+            );
+            kani::assert(
+                &text[..SHA256_LABEL.len() + 1] == b"sha256:",
+                "a parsed text begins with the sha256: label",
+            );
             // What parsed is what the text says, up to the case of the hex.
-            assert!(digest_text(&digest).eq_ignore_ascii_case(text));
+            kani::assert(
+                digest_text(&digest).eq_ignore_ascii_case(text),
+                "a parsed text equals the formatted digest apart from hex case",
+            );
         }
     }
 }

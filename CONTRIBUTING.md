@@ -2,13 +2,36 @@
 
 Issues first: the bug report and feature request forms are the front door, and blank issues are
 off so a report lands in a shape somebody can act on. Changes go through pull requests; the
-shared workflows are the gate, and a red job names its own fix.
+[shared check workflow](https://github.com/partsfoundry/crate-workflows/blob/main/.github/workflows/check.yml)
+is the gate, and a red job names its own fix. Before you open a pull request, run these from the
+crate root. They are the main checks, not all of them; `README.md` says how to install Kani for the
+last one:
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cargo kani
+```
 
 ## Who contributes
 
 Outside contributions are welcome and are reviewed by what the diff does and what the proofs say.
 Contributors may use any tools they like. Whether to say which is up to the author; the project
 neither requires nor forbids it.
+
+The hooks in `.githooks/` are optional for outside contributors. Enable them in your checkout with:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+With the hooks enabled, `commit-msg` refuses a commit that has no `Co-Authored-By:` trailer. The
+maintainers' own agents name their model there. An outside contributor may name anyone who worked
+on the change, or leave the hooks off.
+
+The hook and the text agree: the trailer is required only where the hooks are enabled, and they
+are optional for outside contributors.
 
 
 ## What the gates will ask of a change
