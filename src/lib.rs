@@ -9,6 +9,9 @@
 //! The implementation favors a small trusted computing base over throughput: it has no hardware
 //! acceleration, and a caller that needs speed should weigh a crate that does.
 //!
+//! A line that begins `Name:` in this documentation records the date the maintainers approved the
+//! name beside it. It says nothing about what the item does.
+//!
 //! Name: ratified 2026-12-18 (UTC). `sha256_digest` names the algorithm and the value it produces,
 //! and `Digest` is the type it returns.
 
@@ -234,14 +237,12 @@ pub fn hex(digest: &Digest) -> [u8; DIGEST_BYTES * 2] {
 /// The label lets a digest from another algorithm, such as a Merkle root, be added beside this one
 /// with its own name.
 ///
-/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
-/// [`digest_text`].
+/// Name: ratified 2026-12-18 (UTC).
 pub const SHA256_LABEL: &str = "sha256";
 
 /// The length of a digest's text form: the label, a colon, 64 hex characters.
 ///
-/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
-/// [`digest_text`].
+/// Name: ratified 2026-12-18 (UTC).
 pub const DIGEST_TEXT_BYTES: usize = SHA256_LABEL.len() + 1 + DIGEST_BYTES * 2;
 
 /// A digest as the text form `sha256:` and 64 lowercase hex characters.
@@ -264,8 +265,7 @@ pub const DIGEST_TEXT_BYTES: usize = SHA256_LABEL.len() + 1 + DIGEST_BYTES * 2;
 /// assert_eq!(parse_digest(text), Ok(d));
 /// ```
 ///
-/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
-/// [`parse_digest`], [`DigestTextError`], [`SHA256_LABEL`], [`DIGEST_TEXT_BYTES`] and `BadLine`.
+/// Name: ratified 2026-12-18 (UTC).
 #[must_use]
 pub fn digest_text(digest: &Digest) -> [u8; DIGEST_TEXT_BYTES] {
     let mut out = [0u8; DIGEST_TEXT_BYTES];
@@ -282,8 +282,7 @@ pub fn digest_text(digest: &Digest) -> [u8; DIGEST_TEXT_BYTES] {
 /// before the label existed, one from a format this reader does not know, and one that is simply
 /// damaged are three different pieces of news.
 ///
-/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
-/// [`digest_text`].
+/// Name: ratified 2026-12-18 (UTC).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DigestTextError {
@@ -337,8 +336,7 @@ impl core::error::Error for DigestTextError {}
 /// assert!(parse_digest(&std::format!("sha256:{bare}")).is_ok());
 /// ```
 ///
-/// Name: ratified 2026-12-18 (UTC). Minted 2026-10-07 (UTC) by lane/digest-label, with
-/// [`digest_text`].
+/// Name: ratified 2026-12-18 (UTC).
 pub fn parse_digest(text: &str) -> Result<Digest, DigestTextError> {
     parse_digest_bytes(text.as_bytes())
 }
