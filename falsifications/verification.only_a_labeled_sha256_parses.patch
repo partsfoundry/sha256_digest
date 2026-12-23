@@ -4,16 +4,16 @@ The defect: the label is compared as a prefix of `sha256` rather than for equali
 reader that wanted to be lenient about a truncated label would write. A full `sha256:` still
 parses, and every digest this crate writes still reads back.
 
-Expected to fail: the harness's `assert_eq!(len, DIGEST_TEXT_BYTES)`. A text with an empty or
-shorter label (`:` and 64 hex, or `sha:` and 64 hex) now parses as a SHA-256, so a label that the
-format requires becomes optional.
+Expected to fail: the harness's `a parsed text is exactly DIGEST_TEXT_BYTES bytes long` check. A
+text with an empty or shorter label (`:` and 64 hex, or `sha:` and 64 hex) now parses as a
+SHA-256, so a label that the format requires becomes optional.
 
 Region: 1 src/lib.rs parse_digest_bytes sha256:45428b76358d634e9812fc6d76bbf15277f62e87fe7bf0e05ba8822affb1acb2
 
 diff --git a/src/lib.rs b/src/lib.rs
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -338,7 +338,7 @@
+@@ -350,7 +350,7 @@
      let Some(colon) = text.iter().position(|&b| b == b':') else {
          return Err(DigestTextError::Unlabeled);
      };
