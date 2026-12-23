@@ -554,7 +554,10 @@ mod verification {
     #[kani::unwind(72)]
     fn every_digest_reads_back_as_itself() {
         let digest: Digest = kani::any();
-        assert_eq!(parse_digest_bytes(&digest_text(&digest)), Ok(digest));
+        kani::assert(
+            parse_digest_bytes(&digest_text(&digest)) == Ok(digest),
+            "a digest written as text reads back as the same digest",
+        );
     }
 
     /// Falsification: replayable `falsifications/verification.only_a_labeled_sha256_parses.patch`
@@ -570,10 +573,19 @@ mod verification {
         kani::assume(len <= bytes.len());
         let text = &bytes[..len];
         if let Ok(digest) = parse_digest_bytes(text) {
-            assert_eq!(len, DIGEST_TEXT_BYTES);
-            assert_eq!(&text[..SHA256_LABEL.len() + 1], b"sha256:");
+            kani::assert(
+                len == DIGEST_TEXT_BYTES,
+                "a parsed text is exactly DIGEST_TEXT_BYTES bytes long",
+            );
+            kani::assert(
+                &text[..SHA256_LABEL.len() + 1] == b"sha256:",
+                "a parsed text begins with the sha256: label",
+            );
             // What parsed is what the text says, up to the case of the hex.
-            assert!(digest_text(&digest).eq_ignore_ascii_case(text));
+            kani::assert(
+                digest_text(&digest).eq_ignore_ascii_case(text),
+                "a parsed text equals the formatted digest apart from hex case",
+            );
         }
     }
 }
