@@ -136,11 +136,10 @@ cargo kani --harness verification::only_a_labeled_sha256_parses --exact   # ends
 patch -R -p1 --no-backup-if-mismatch < falsifications/verification.only_a_labeled_sha256_parses.patch
 ```
 
-The failing run prints `VERIFICATION:- FAILED`; Kani prints the failed check as `This is a
-placeholder message; Kani doesn't support message formatted at runtime` and does not name the
-assertion. The head of the patch file names the assertion expected to fail. The last line reverses
-this patch alone, so uncommitted edits elsewhere in `src` stay. On a clean tree, `git checkout -- src`
-also restores the source; the next run needs the source restored.
+The failing run prints `VERIFICATION:- FAILED` and the message of the check that failed. The head of
+the patch file names the assertion expected to fail. The last line reverses this patch alone, so
+uncommitted edits elsewhere in `src` stay. On a clean tree, `git checkout -- src` also restores the
+source; the next run needs the source restored.
 
 The shared crate workflows'
 [helpers directory](https://github.com/partsfoundry/crate-workflows/tree/v35/helpers) in
