@@ -198,7 +198,7 @@ impl Sha256 {
 /// ```
 /// use sha256_digest::sha256;
 ///
-/// // The FIPS 180-4 vector for "abc", which is what pins this implementation.
+/// // The NIST SHA-256 example for "abc", which is what pins this implementation.
 /// let d = sha256(b"abc");
 /// assert_eq!(
 ///     d[..4],
@@ -387,9 +387,14 @@ mod tests {
 
     use super::*;
 
-    /// The published FIPS 180-4 and NIST Cryptographic Algorithm Validation System (CAVS)
-    /// vectors, **not** self-consistency checks. An implementation that agreed only with itself
-    /// would still produce a digest, while measuring nothing real.
+    /// Five expected SHA-256 digests, **not** self-consistency checks: an implementation that
+    /// agreed only with itself would still produce a digest, while measuring nothing real. The
+    /// `abc` and 448-bit digests are the National Institute of Standards and Technology (NIST)
+    /// SHA-256 examples in `SHA_All.pdf`. The million-byte digest is the long-message example in
+    /// appendix B.3 of Federal Information Processing Standards (FIPS) publication 180-2. The
+    /// empty-message digest is in the NIST Cryptographic Algorithm Validation System (CAVS)
+    /// byte-oriented `SHA256ShortMsg.rsp` file. The 55-byte digest is the crate's own value for the
+    /// padding boundary.
     #[test]
     fn matches_the_published_sha256_vectors() {
         let hexed = |d: &Digest| {
