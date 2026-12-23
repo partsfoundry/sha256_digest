@@ -113,9 +113,9 @@ On a Linux x86_64 host with 80 logical processors, `cargo kani` verified both ha
 with the machine and its load. The two falsification replays took about 128 seconds for
 `only_a_labeled_sha256_parses` and about 46 seconds for `every_digest_reads_back_as_itself`.
 
-To run every harness, run `cargo kani` with no `--harness`; a full run prints about 5,000 lines.
-To run one harness, give the full module path, because `--exact` refuses a bare name. One harness
-took about 57 seconds on the same host:
+To run every harness, run `cargo kani` with no `--harness`; a full run prints about 5,000 lines. To
+run one harness, give the full module path, because `--exact` refuses a bare name. This one took
+about 57 seconds on the same host:
 
 ```sh
 cargo kani --harness verification::every_digest_reads_back_as_itself --exact
@@ -145,8 +145,9 @@ The shared crate workflows'
 [helpers directory](https://github.com/partsfoundry/crate-workflows/tree/v35/helpers) in
 `partsfoundry/crate-workflows` at v35 holds `falsify.py`, which writes a patch's hunk headers and
 `Region:` line from the source. After a source change moves the patched code, run `falsify.py
---record verification::only_a_labeled_sha256_parses` from the crate root with that script. To store
-a different weakening, add `--weakening <file>`, where the file holds it as a unified diff.
+--record verification::only_a_labeled_sha256_parses` from the crate root with that script. It needs
+Python 3 and a Linux host, and it replays the harness before it stores the patch. To store a
+different weakening, add `--weakening <file>`, where the file holds it as a unified diff.
 
 ## BUGS
 
