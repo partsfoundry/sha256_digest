@@ -11,9 +11,6 @@ keywords = ["cryptography", "hash", "sha256", "no-std", "digest"]
 categories = ["cryptography", "no-std"]
 publish = false     # a dependency-free hash and text form, for callers that pin it by revision
 
-[package.metadata.docs.rs]
-targets = ["x86_64-unknown-none", "aarch64-unknown-none-softfloat", "riscv64imac-unknown-none-elf"]
-
 [lints.rust]
 missing_docs = "warn"
 unsafe_op_in_unsafe_fn = "warn"
