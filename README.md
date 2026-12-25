@@ -142,8 +142,8 @@ uncommitted edits elsewhere in `src` stay. On a clean tree, `git checkout -- src
 source; the next run needs the source restored.
 
 The shared crate workflows'
-[helpers directory](https://github.com/partsfoundry/crate-workflows/tree/v35/helpers) in
-`partsfoundry/crate-workflows` at v35 holds `falsify.py`, which writes a patch's hunk headers and
+[helpers directory](https://github.com/partsfoundry/crate-workflows/tree/v36/helpers) in
+`partsfoundry/crate-workflows` at v36 holds `falsify.py`, which writes a patch's hunk headers and
 `Region:` line from the source. After a source change moves the patched code, run `falsify.py
 --record verification::only_a_labeled_sha256_parses` from the crate root with that script. It needs
 Python 3 and a Linux host, and it replays the harness before it stores the patch. To store a
