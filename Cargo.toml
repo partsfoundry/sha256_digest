@@ -9,7 +9,7 @@ repository = "https://github.com/partsfoundry/sha256_digest"
 readme = "README.md"
 keywords = ["cryptography", "hash", "sha256", "no-std", "digest"]
 categories = ["cryptography", "no-std"]
-publish = false     # a dependency-free hash and text form, for callers that pin it by revision
+publish = false     # a dependency-free hash and text form, for callers that pin it from git
 
 [lints.rust]
 missing_docs = "warn"
