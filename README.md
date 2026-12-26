@@ -79,12 +79,15 @@ You need `git` and a Rust toolchain installed with [rustup](https://rustup.rs), 
 minimum version at the foot of this page. `cargo test` also needs a C linker, which rustup does not
 install: on Debian or Ubuntu, `apt install build-essential`; on macOS, `xcode-select --install`.
 
-The crate is not on crates.io and has no release tag. To use it from another project, add a git
-dependency pinned to a revision in `Cargo.toml`, replacing `<revision>` with a full commit hash:
+The crate is not on crates.io. To use it from another project, add a git dependency pinned to a
+release tag in `Cargo.toml`:
 
 ```toml
-sha256_digest = { git = "https://github.com/partsfoundry/sha256_digest", rev = "<revision>" }
+sha256_digest = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/sha256_digest", tag = "v0.1.0-pre.1" }
 ```
+
+Until the [tags page](https://github.com/partsfoundry/sha256_digest/tags) lists that tag, use
+`rev = "<full commit hash>"` in place of `tag`.
 
 Run `cargo doc --no-deps --open` in a checkout to read the interface documentation.
 
