@@ -320,7 +320,11 @@ pub enum DigestTextError {
     Unlabeled,
     /// A label this reader does not know, such as a Merkle root's, or `SHA256` in capitals.
     UnknownLabel,
-    /// `sha256:` followed by something other than exactly 64 hex characters.
+    /// `sha256:` followed by something other than 64 characters.
+    ///
+    /// Name: ratified 2026-12-27 (UTC).
+    WrongLength,
+    /// `sha256:` followed by 64 characters, at least one not hexadecimal.
     NotHex,
 }
 
@@ -330,7 +334,8 @@ impl core::fmt::Display for DigestTextError {
             Self::Missing => "no digest text",
             Self::Unlabeled => "the digest has no label",
             Self::UnknownLabel => "the digest label is not sha256",
-            Self::NotHex => "the digest is not 64 hexadecimal characters",
+            Self::WrongLength => "the digest is not 64 characters",
+            Self::NotHex => "the digest has a character that is not hexadecimal",
         };
         f.write_str(message)
     }
@@ -348,7 +353,8 @@ impl core::error::Error for DigestTextError {}
 /// - [`DigestTextError::Missing`] when the text is empty.
 /// - [`DigestTextError::Unlabeled`] when there is no colon and so no label.
 /// - [`DigestTextError::UnknownLabel`] when the text before the colon is not `sha256`.
-/// - [`DigestTextError::NotHex`] when the text after the colon is not exactly 64 hex characters.
+/// - [`DigestTextError::WrongLength`] when the text after the colon is not exactly 64 characters.
+/// - [`DigestTextError::NotHex`] when a character after the colon is not hexadecimal.
 ///
 /// # Examples
 ///
@@ -359,7 +365,11 @@ impl core::error::Error for DigestTextError {}
 /// assert_eq!(parse_digest(bare), Err(DigestTextError::Unlabeled));
 /// let merkle = std::format!("merkle-sha256-8k:{bare}");
 /// assert_eq!(parse_digest(&merkle), Err(DigestTextError::UnknownLabel));
-/// assert_eq!(parse_digest("sha256:abc"), Err(DigestTextError::NotHex));
+/// assert_eq!(parse_digest("sha256:abc"), Err(DigestTextError::WrongLength));
+/// assert_eq!(
+///     parse_digest(&std::format!("sha256:{}", "g".repeat(64))),
+///     Err(DigestTextError::NotHex)
+/// );
 /// assert!(parse_digest(&std::format!("sha256:{bare}")).is_ok());
 /// ```
 ///
@@ -380,17 +390,20 @@ fn parse_digest_bytes(text: &[u8]) -> Result<Digest, DigestTextError> {
     if text[..colon] != *SHA256_LABEL.as_bytes() {
         return Err(DigestTextError::UnknownLabel);
     }
-    parse_hex(&text[colon + 1..]).ok_or(DigestTextError::NotHex)
+    let value = &text[colon + 1..];
+    if value.len() != DIGEST_BYTES * 2 {
+        return Err(DigestTextError::WrongLength);
+    }
+    parse_hex(value).ok_or(DigestTextError::NotHex)
 }
 
 /// Parse 64 hex characters back into a digest: the part of [`parse_digest`] after the label.
 ///
 /// Private, so nothing outside this crate can read a digest without its label. Strict, because a
 /// caller that cannot parse its text must not silently accept an empty digest.
+///
+/// The caller passes exactly 64 bytes: `parse_digest_bytes` checks the length first.
 fn parse_hex(bytes: &[u8]) -> Option<Digest> {
-    if bytes.len() != DIGEST_BYTES * 2 {
-        return None;
-    }
     let nibble = |c: u8| match c {
         b'0'..=b'9' => Some(c - b'0'),
         b'a'..=b'f' => Some(c - b'a' + 10),
@@ -501,7 +514,7 @@ mod tests {
         assert_eq!(parse_digest(text), Ok(d));
         assert_eq!(
             parse_digest("sha256:abc"),
-            Err(DigestTextError::NotHex),
+            Err(DigestTextError::WrongLength),
             "a short string is not a digest"
         );
         assert_eq!(
@@ -527,10 +540,10 @@ mod tests {
                 "{label:?} is not the label this reader knows"
             );
         }
-        // The colon is the separator, so a second one belongs to the value and fails as hex.
+        // The colon is the separator, so a second one belongs to the value, which is 65 characters.
         assert_eq!(
             parse_digest(&std::format!("sha256::{hexed}")),
-            Err(DigestTextError::NotHex)
+            Err(DigestTextError::WrongLength)
         );
     }
 
@@ -557,8 +570,12 @@ mod tests {
             "the digest label is not sha256"
         );
         assert_eq!(
+            DigestTextError::WrongLength.to_string(),
+            "the digest is not 64 characters"
+        );
+        assert_eq!(
             DigestTextError::NotHex.to_string(),
-            "the digest is not 64 hexadecimal characters"
+            "the digest has a character that is not hexadecimal"
         );
     }
 

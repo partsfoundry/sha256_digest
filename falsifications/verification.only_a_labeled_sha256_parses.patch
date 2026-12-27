@@ -8,12 +8,12 @@ Expected to fail: the harness's `a parsed text is exactly DIGEST_TEXT_BYTES byte
 text with an empty or shorter label (`:` and 64 hex, or `sha:` and 64 hex) now parses as a
 SHA-256, so a label that the format requires becomes optional.
 
-Region: 1 src/lib.rs parse_digest_bytes sha256:45428b76358d634e9812fc6d76bbf15277f62e87fe7bf0e05ba8822affb1acb2
+Region: 1 src/lib.rs parse_digest_bytes sha256:7cbe68415f1c4a6a8b17aa3cdc3b77bfbb2e0febd0ba36ae288de93c9b9185bf
 
 diff --git a/src/lib.rs b/src/lib.rs
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -350,7 +350,7 @@
+@@ -387,11 +387,11 @@
      let Some(colon) = text.iter().position(|&b| b == b':') else {
          return Err(DigestTextError::Unlabeled);
      };
@@ -21,4 +21,8 @@ diff --git a/src/lib.rs b/src/lib.rs
 +    if !SHA256_LABEL.as_bytes().starts_with(&text[..colon]) {
          return Err(DigestTextError::UnknownLabel);
      }
-     parse_hex(&text[colon + 1..]).ok_or(DigestTextError::NotHex)
+     let value = &text[colon + 1..];
+     if value.len() != DIGEST_BYTES * 2 {
+         return Err(DigestTextError::WrongLength);
+     }
+     parse_hex(value).ok_or(DigestTextError::NotHex)
