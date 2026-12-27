@@ -21,8 +21,8 @@ exists to prevent.
 | `Missing` | the field is empty |
 | `Unlabeled` | there is no colon, so no label, as in bare hex |
 | `UnknownLabel` | the text before the colon is not `sha256`, including `SHA256` in capitals |
-| `WrongLength` | the text after the colon is not 64 characters |
-| `NotHex` | the text after the colon is 64 characters, at least one not hexadecimal |
+| `WrongLength` | the text after the colon is not 64 characters; the length is counted in bytes, so a character outside ASCII counts more than once |
+| `NotHex` | the text after the colon is 64 bytes, at least one not hexadecimal |
 
 The hex half accepts either case. A person may paste a digest from a tool that prints capitals, and
 `uppercase_hex_parses_to_the_same_digest` holds that the two cases parse to one value.
@@ -42,5 +42,6 @@ falsification patch in `falsifications/`.
 
 The crate has no fuzz target. It holds no `unsafe`, the parser bounds every read and the two
 harnesses cover it, and `parse_digest_bytes` checks the length before `parse_hex` indexes, so a
-fuzzer of the parser would reach no code the proofs do not already cover. The compression function and the streaming
-state have no proof, so a fuzzer of the public interface would reach code the proofs do not cover.
+fuzzer of the parser would reach no code the proofs do not already cover. The compression function
+and the streaming state have no proof, so a fuzzer of the public interface would reach code the
+proofs do not cover.

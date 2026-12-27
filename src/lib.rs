@@ -418,9 +418,11 @@ pub enum DigestTextError {
     UnknownLabel,
     /// `sha256:` followed by something other than 64 characters.
     ///
+    /// The length is counted in bytes, so a character outside ASCII counts more than once.
+    ///
     /// Name: ratified 2026-12-27 (UTC).
     WrongLength,
-    /// `sha256:` followed by 64 characters, at least one not hexadecimal.
+    /// `sha256:` followed by 64 bytes, at least one not hexadecimal.
     NotHex,
 }
 
@@ -450,7 +452,8 @@ impl core::error::Error for DigestTextError {}
 /// - [`DigestTextError::Unlabeled`] when there is no colon and so no label.
 /// - [`DigestTextError::UnknownLabel`] when the text before the colon is not `sha256`.
 /// - [`DigestTextError::WrongLength`] when the text after the colon is not exactly 64 characters.
-/// - [`DigestTextError::NotHex`] when a character after the colon is not hexadecimal.
+///   The length is counted in bytes, so a character outside ASCII counts more than once.
+/// - [`DigestTextError::NotHex`] when a byte after the colon is not hexadecimal.
 ///
 /// # Examples
 ///
@@ -617,6 +620,16 @@ mod tests {
             parse_digest(&std::format!("sha256:{}", "g".repeat(64))),
             Err(DigestTextError::NotHex),
             "non-hex characters must not parse as zeros"
+        );
+        assert_eq!(
+            parse_digest(&std::format!("sha256:{}é", "a".repeat(63))),
+            Err(DigestTextError::WrongLength),
+            "64 characters are 65 bytes when one is outside ASCII"
+        );
+        assert_eq!(
+            parse_digest(&std::format!("sha256:{}é", "a".repeat(62))),
+            Err(DigestTextError::NotHex),
+            "63 characters are 64 bytes when one is outside ASCII"
         );
         assert_eq!(parse_digest(""), Err(DigestTextError::Missing));
     }

@@ -13,7 +13,7 @@ Region: 1 src/lib.rs parse_hex sha256:ff91768a645e1ebaac7ab0f00abd78b4d95706ab47
 diff --git a/src/lib.rs b/src/lib.rs
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -503,6 +503,6 @@
+@@ -506,6 +506,6 @@
      let nibble = |c: u8| match c {
          b'0'..=b'9' => Some(c - b'0'),
 -        b'a'..=b'f' => Some(c - b'a' + 10),

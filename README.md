@@ -17,8 +17,8 @@ and `sha256` for one contiguous slice, plus the text form a program writes: the 
 colon, and 64 lowercase hex characters. `digest_text` writes it and `parse_digest` reads it back.
 
 The parser is strict on purpose. It refuses an empty field, bare hex, a label other than `sha256`,
-a value that is not 64 characters long, and a value with a character that is not hexadecimal, each
-as its own `DigestTextError`. It accepts hex in either case, because a person may paste a digest
+a value that is not 64 bytes long, and a value with a character that is not hexadecimal, each as
+its own `DigestTextError`. It accepts hex in either case, because a person may paste a digest
 from a tool that prints capitals. `hex` produces the bare 64 characters for a human comparing
 against `sha256sum`; the parser does not accept that form. The design note `docs/digest-text.md`
 gives the format and its refusals.
@@ -76,8 +76,8 @@ trip, the refusals, uppercase hex, and each error message.
 
 No fuzz target exists. The crate has no `unsafe`, and its only parser has the two harnesses above;
 `parse_digest_bytes` checks the length before `parse_hex` indexes, so a fuzzer of the parser would
-reach no code the proofs do not already cover. The compression function and the streaming state have no proof, so a
-fuzzer of the public interface would reach code the proofs do not cover.
+reach no code the proofs do not already cover. The compression function and the streaming state
+have no proof, so a fuzzer of the public interface would reach code the proofs do not cover.
 
 ## Building and testing
 
