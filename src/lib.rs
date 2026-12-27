@@ -14,6 +14,27 @@
 //!
 //! Name: ratified 2026-12-18 (UTC). `sha256_digest` names the algorithm and the value it produces,
 //! and `Digest` is the type it returns.
+//!
+//! # Examples
+//!
+//! ```
+//! use sha256_digest::{digest_text, parse_digest, sha256, Sha256};
+//!
+//! # fn main() -> Result<(), Box<dyn core::error::Error>> {
+//! let digest = sha256(b"abc");
+//! assert_eq!(digest.as_ref()[..4], [0xba, 0x78, 0x16, 0xbf]);
+//!
+//! let mut hasher = Sha256::new();
+//! hasher.update(b"a");
+//! hasher.update(b"bc");
+//! assert_eq!(hasher.finalize(), digest);
+//!
+//! let text = digest_text(&digest);
+//! let text = core::str::from_utf8(&text)?;
+//! assert_eq!(parse_digest(text)?, digest);
+//! # Ok(())
+//! # }
+//! ```
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -22,6 +43,11 @@
 // tampered inputs with `Vec` and `String`, so the test build pulls `std` back in explicitly.
 #[cfg(test)]
 extern crate std;
+
+/// Runs the README's examples as doc tests, so the README cannot drift from the code.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeExamples;
 
 /// A SHA-256 digest: 32 bytes.
 pub const DIGEST_BYTES: usize = 32;
@@ -82,6 +108,17 @@ const H0: [u32; 8] = [
 ///
 /// The state is eight working words, a 64-byte block and a byte count, all on the stack. The
 /// implementation is portable scalar code: it carries no hardware acceleration.
+///
+/// # Examples
+///
+/// ```
+/// use sha256_digest::{sha256, Sha256};
+///
+/// let mut hasher = Sha256::new();
+/// hasher.update(b"a");
+/// hasher.update(b"bc");
+/// assert_eq!(hasher.finalize(), sha256(b"abc"));
+/// ```
 #[derive(Clone)]
 pub struct Sha256 {
     /// The eight working hash words.
@@ -108,6 +145,17 @@ impl core::fmt::Debug for Sha256 {
 
 impl Sha256 {
     /// The initial state: `H0` loaded, no bytes absorbed yet.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sha256_digest::Sha256;
+    ///
+    /// assert_eq!(
+    ///     Sha256::new().finalize().as_ref()[..4],
+    ///     [0xe3, 0xb0, 0xc4, 0x42]
+    /// );
+    /// ```
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -122,6 +170,21 @@ impl Sha256 {
     ///
     /// Call as many times as you like: the result depends only on the concatenation, which is what
     /// lets a caller hash a region page by page.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sha256_digest::Sha256;
+    ///
+    /// let mut one = Sha256::new();
+    /// one.update(b"abc");
+    ///
+    /// let mut two = Sha256::new();
+    /// two.update(b"a");
+    /// two.update(b"bc");
+    ///
+    /// assert_eq!(one.finalize(), two.finalize());
+    /// ```
     pub fn update(&mut self, mut bytes: &[u8]) {
         self.length_bytes = self.length_bytes.wrapping_add(bytes.len() as u64);
         if self.filled != 0 {
@@ -153,6 +216,16 @@ impl Sha256 {
 
     /// Pad, absorb the length, and produce the digest (FIPS 180-4 section 5.1.1: a `0x80` byte,
     /// zeros, then the 64-bit big-endian bit length).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sha256_digest::Sha256;
+    ///
+    /// let mut h = Sha256::new();
+    /// h.update(b"abc");
+    /// assert_eq!(h.finalize().as_ref()[..4], [0xba, 0x78, 0x16, 0xbf]);
+    /// ```
     #[must_use]
     pub fn finalize(mut self) -> Digest {
         let bits = self.length_bytes.wrapping_mul(8);
@@ -254,6 +327,20 @@ pub fn sha256(bytes: &[u8]) -> Digest {
 ///
 /// This is the bare form for a person comparing against `sha256sum`, not the form that leaves a
 /// program: that is [`digest_text`], and [`parse_digest`] refuses bare hex.
+///
+/// # Examples
+///
+/// ```
+/// use sha256_digest::{hex, sha256};
+///
+/// fn main() -> Result<(), Box<dyn core::error::Error>> {
+///     assert_eq!(
+///         core::str::from_utf8(&hex(&sha256(b"abc")))?,
+///         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+///     );
+///     Ok(())
+/// }
+/// ```
 #[must_use]
 pub fn hex(digest: &Digest) -> [u8; DIGEST_BYTES * 2] {
     const HEXDIGITS: &[u8; 16] = b"0123456789abcdef";
@@ -288,14 +375,17 @@ pub const DIGEST_TEXT_BYTES: usize = SHA256_LABEL.len() + 1 + DIGEST_BYTES * 2;
 /// ```
 /// use sha256_digest::{digest_text, parse_digest, sha256};
 ///
+/// # fn main() -> Result<(), Box<dyn core::error::Error>> {
 /// let d = sha256(b"abc");
 /// let text = digest_text(&d);
-/// let text = core::str::from_utf8(&text).unwrap();
+/// let text = core::str::from_utf8(&text)?;
 /// assert_eq!(
 ///     text,
 ///     "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 /// );
-/// assert_eq!(parse_digest(text), Ok(d));
+/// assert_eq!(parse_digest(text)?, d);
+/// # Ok(())
+/// # }
 /// ```
 ///
 /// Name: ratified 2026-12-18 (UTC).

@@ -28,18 +28,24 @@ gives the format and its refusals.
 ```rust
 use sha256_digest::{digest_text, parse_digest, sha256, Sha256};
 
-let digest = sha256(b"abc");
-assert_eq!(digest.as_ref()[..4], [0xba, 0x78, 0x16, 0xbf]);
+fn main() -> Result<(), Box<dyn core::error::Error>> {
+    let digest = sha256(b"abc");
+    assert_eq!(digest.as_ref()[..4], [0xba, 0x78, 0x16, 0xbf]);
 
-let mut hasher = Sha256::new();
-hasher.update(b"a");
-hasher.update(b"bc");
-assert_eq!(hasher.finalize(), digest);
+    let mut hasher = Sha256::new();
+    hasher.update(b"a");
+    hasher.update(b"bc");
+    assert_eq!(hasher.finalize(), digest);
 
-let text = digest_text(&digest);
-let text = core::str::from_utf8(&text).unwrap();
-assert_eq!(parse_digest(text), Ok(digest));
-assert!(parse_digest("sha256:abc").is_err());
+    let text = digest_text(&digest);
+    let text = core::str::from_utf8(&text)?;
+    assert_eq!(parse_digest(text)?, digest);
+    assert_eq!(
+        parse_digest("sha256:abc"),
+        Err(sha256_digest::DigestTextError::WrongLength)
+    );
+    Ok(())
+}
 ```
 
 ## What is proven
