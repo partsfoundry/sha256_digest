@@ -699,14 +699,11 @@ mod tests {
         assert_debug::<Sha256>();
         assert_hash_eq::<DigestTextError>();
         assert_eq!(
-            std::format!(
-                "{:?}",
-                {
-                    let mut h = Sha256::new();
-                    h.update(b"x");
-                    h
-                }
-            ),
+            std::format!("{:?}", {
+                let mut h = Sha256::new();
+                h.update(b"x");
+                h
+            }),
             "Sha256 { ... }"
         );
     }
