@@ -12,7 +12,7 @@ SHA-256 digest without a reader treating either as the other. The parser refuses
 label rather than assuming SHA-256, because a guess at the algorithm is the format change the label
 exists to prevent.
 
-## The four refusals
+## The refusals
 
 `parse_digest` fails with a `DigestTextError`, and each variant names what it refused:
 
@@ -21,7 +21,8 @@ exists to prevent.
 | `Missing` | the field is empty |
 | `Unlabeled` | there is no colon, so no label, as in bare hex |
 | `UnknownLabel` | the text before the colon is not `sha256`, including `SHA256` in capitals |
-| `NotHex` | the text after the colon is not exactly 64 hex characters |
+| `WrongLength` | the text after the colon is not 64 characters; the length is counted in bytes, so a character outside ASCII counts more than once |
+| `NotHex` | the text after the colon is 64 bytes, at least one not hexadecimal |
 
 The hex half accepts either case. A person may paste a digest from a tool that prints capitals, and
 `uppercase_hex_parses_to_the_same_digest` holds that the two cases parse to one value.
@@ -40,6 +41,7 @@ parses is exactly `sha256:` and 64 hex characters, with no panic. Each harness h
 falsification patch in `falsifications/`.
 
 The crate has no fuzz target. It holds no `unsafe`, the parser bounds every read and the two
-harnesses cover it, and `parse_hex` checks the length before it indexes, so a fuzzer of the parser
-would reach no code the proofs do not already cover. The compression function and the streaming
-state have no proof, so a fuzzer of the public interface would reach code the proofs do not cover.
+harnesses cover it, and `parse_digest_bytes` checks the length before `parse_hex` indexes, so a
+fuzzer of the parser would reach no code the proofs do not already cover. The compression function
+and the streaming state have no proof, so a fuzzer of the public interface would reach code the
+proofs do not cover.

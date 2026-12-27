@@ -14,6 +14,27 @@
 //!
 //! Name: ratified 2026-12-18 (UTC). `sha256_digest` names the algorithm and the value it produces,
 //! and `Digest` is the type it returns.
+//!
+//! # Examples
+//!
+//! ```
+//! use sha256_digest::{digest_text, parse_digest, sha256, Sha256};
+//!
+//! # fn main() -> Result<(), Box<dyn core::error::Error>> {
+//! let digest = sha256(b"abc");
+//! assert_eq!(digest.as_ref()[..4], [0xba, 0x78, 0x16, 0xbf]);
+//!
+//! let mut hasher = Sha256::new();
+//! hasher.update(b"a");
+//! hasher.update(b"bc");
+//! assert_eq!(hasher.finalize(), digest);
+//!
+//! let text = digest_text(&digest);
+//! let text = core::str::from_utf8(&text)?;
+//! assert_eq!(parse_digest(text)?, digest);
+//! # Ok(())
+//! # }
+//! ```
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -23,14 +44,46 @@
 #[cfg(test)]
 extern crate std;
 
+/// Runs the README's examples as doc tests, so the README cannot drift from the code.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeExamples;
+
 /// A SHA-256 digest: 32 bytes.
 pub const DIGEST_BYTES: usize = 32;
 
 /// The measurement of a byte string: the SHA-256 of all of it.
 ///
-/// The type does not carry its algorithm. The text form ([`digest_text`], [`parse_digest`]) carries
-/// the label, and a digest from another algorithm gets its own type rather than a variant here.
-pub type Digest = [u8; DIGEST_BYTES];
+/// The type is a newtype over 32 bytes, so a SHA-256 digest cannot be confused with any other
+/// 32-byte array. It does not carry its algorithm: the text form ([`digest_text`], [`parse_digest`])
+/// carries the label, and a digest from another algorithm gets its own type rather than a variant
+/// here.
+///
+/// The bytes convert with `AsRef<[u8]>`, `From<[u8; DIGEST_BYTES]>` and
+/// `From<Digest> for [u8; DIGEST_BYTES]`. The derived `Debug` prints the bytes as decimal
+/// numbers.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct Digest {
+    bytes: [u8; DIGEST_BYTES],
+}
+
+impl AsRef<[u8]> for Digest {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
+
+impl From<[u8; DIGEST_BYTES]> for Digest {
+    fn from(bytes: [u8; DIGEST_BYTES]) -> Self {
+        Self { bytes }
+    }
+}
+
+impl From<Digest> for [u8; DIGEST_BYTES] {
+    fn from(digest: Digest) -> Self {
+        digest.bytes
+    }
+}
 
 /// The round constants of SHA-256 (FIPS 180-4 section 4.2.2): the first 32 bits of the fractional
 /// parts of the cube roots of the first 64 primes.
@@ -55,6 +108,17 @@ const H0: [u32; 8] = [
 ///
 /// The state is eight working words, a 64-byte block and a byte count, all on the stack. The
 /// implementation is portable scalar code: it carries no hardware acceleration.
+///
+/// # Examples
+///
+/// ```
+/// use sha256_digest::{sha256, Sha256};
+///
+/// let mut hasher = Sha256::new();
+/// hasher.update(b"a");
+/// hasher.update(b"bc");
+/// assert_eq!(hasher.finalize(), sha256(b"abc"));
+/// ```
 #[derive(Clone)]
 pub struct Sha256 {
     /// The eight working hash words.
@@ -73,8 +137,25 @@ impl Default for Sha256 {
     }
 }
 
+impl core::fmt::Debug for Sha256 {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("Sha256 { ... }")
+    }
+}
+
 impl Sha256 {
     /// The initial state: `H0` loaded, no bytes absorbed yet.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sha256_digest::Sha256;
+    ///
+    /// assert_eq!(
+    ///     Sha256::new().finalize().as_ref()[..4],
+    ///     [0xe3, 0xb0, 0xc4, 0x42]
+    /// );
+    /// ```
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -89,6 +170,21 @@ impl Sha256 {
     ///
     /// Call as many times as you like: the result depends only on the concatenation, which is what
     /// lets a caller hash a region page by page.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sha256_digest::Sha256;
+    ///
+    /// let mut one = Sha256::new();
+    /// one.update(b"abc");
+    ///
+    /// let mut two = Sha256::new();
+    /// two.update(b"a");
+    /// two.update(b"bc");
+    ///
+    /// assert_eq!(one.finalize(), two.finalize());
+    /// ```
     pub fn update(&mut self, mut bytes: &[u8]) {
         self.length_bytes = self.length_bytes.wrapping_add(bytes.len() as u64);
         if self.filled != 0 {
@@ -120,6 +216,16 @@ impl Sha256 {
 
     /// Pad, absorb the length, and produce the digest (FIPS 180-4 section 5.1.1: a `0x80` byte,
     /// zeros, then the 64-bit big-endian bit length).
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use sha256_digest::Sha256;
+    ///
+    /// let mut h = Sha256::new();
+    /// h.update(b"abc");
+    /// assert_eq!(h.finalize().as_ref()[..4], [0xba, 0x78, 0x16, 0xbf]);
+    /// ```
     #[must_use]
     pub fn finalize(mut self) -> Digest {
         let bits = self.length_bytes.wrapping_mul(8);
@@ -143,7 +249,7 @@ impl Sha256 {
         for (i, word) in self.h.iter().enumerate() {
             out[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
         }
-        out
+        Digest::from(out)
     }
 
     /// One 64-byte block through the compression function (FIPS 180-4 section 6.2.2).
@@ -204,11 +310,11 @@ impl Sha256 {
 /// // The NIST SHA-256 example for "abc", which is what pins this implementation.
 /// let d = sha256(b"abc");
 /// assert_eq!(
-///     d[..4],
+///     d.as_ref()[..4],
 ///     [0xba, 0x78, 0x16, 0xbf],
 /// );
 /// // The empty input is the other classic vector, and the one an off-by-one padding bug fails.
-/// assert_eq!(sha256(b"")[..4], [0xe3, 0xb0, 0xc4, 0x42]);
+/// assert_eq!(sha256(b"").as_ref()[..4], [0xe3, 0xb0, 0xc4, 0x42]);
 /// ```
 #[must_use]
 pub fn sha256(bytes: &[u8]) -> Digest {
@@ -221,11 +327,25 @@ pub fn sha256(bytes: &[u8]) -> Digest {
 ///
 /// This is the bare form for a person comparing against `sha256sum`, not the form that leaves a
 /// program: that is [`digest_text`], and [`parse_digest`] refuses bare hex.
+///
+/// # Examples
+///
+/// ```
+/// use sha256_digest::{hex, sha256};
+///
+/// fn main() -> Result<(), Box<dyn core::error::Error>> {
+///     assert_eq!(
+///         core::str::from_utf8(&hex(&sha256(b"abc")))?,
+///         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+///     );
+///     Ok(())
+/// }
+/// ```
 #[must_use]
 pub fn hex(digest: &Digest) -> [u8; DIGEST_BYTES * 2] {
     const HEXDIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut out = [0u8; DIGEST_BYTES * 2];
-    for (i, byte) in digest.iter().enumerate() {
+    for (i, byte) in digest.as_ref().iter().enumerate() {
         out[i * 2] = HEXDIGITS[(byte >> 4) as usize];
         out[i * 2 + 1] = HEXDIGITS[(byte & 0xf) as usize];
     }
@@ -255,14 +375,17 @@ pub const DIGEST_TEXT_BYTES: usize = SHA256_LABEL.len() + 1 + DIGEST_BYTES * 2;
 /// ```
 /// use sha256_digest::{digest_text, parse_digest, sha256};
 ///
+/// # fn main() -> Result<(), Box<dyn core::error::Error>> {
 /// let d = sha256(b"abc");
 /// let text = digest_text(&d);
-/// let text = core::str::from_utf8(&text).unwrap();
+/// let text = core::str::from_utf8(&text)?;
 /// assert_eq!(
 ///     text,
 ///     "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 /// );
-/// assert_eq!(parse_digest(text), Ok(d));
+/// assert_eq!(parse_digest(text)?, d);
+/// # Ok(())
+/// # }
 /// ```
 ///
 /// Name: ratified 2026-12-18 (UTC).
@@ -283,7 +406,7 @@ pub fn digest_text(digest: &Digest) -> [u8; DIGEST_TEXT_BYTES] {
 /// damaged are three different pieces of news.
 ///
 /// Name: ratified 2026-12-18 (UTC).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum DigestTextError {
     /// There is no digest at all: an empty field, or an empty line.
@@ -293,7 +416,13 @@ pub enum DigestTextError {
     Unlabeled,
     /// A label this reader does not know, such as a Merkle root's, or `SHA256` in capitals.
     UnknownLabel,
-    /// `sha256:` followed by something other than exactly 64 hex characters.
+    /// `sha256:` followed by something other than 64 characters.
+    ///
+    /// The length is counted in bytes, so a character outside ASCII counts more than once.
+    ///
+    /// Name: ratified 2026-12-27 (UTC).
+    WrongLength,
+    /// `sha256:` followed by 64 bytes, at least one not hexadecimal.
     NotHex,
 }
 
@@ -303,7 +432,8 @@ impl core::fmt::Display for DigestTextError {
             Self::Missing => "no digest text",
             Self::Unlabeled => "the digest has no label",
             Self::UnknownLabel => "the digest label is not sha256",
-            Self::NotHex => "the digest is not 64 hexadecimal characters",
+            Self::WrongLength => "the digest is not 64 characters",
+            Self::NotHex => "the digest has a character that is not hexadecimal",
         };
         f.write_str(message)
     }
@@ -321,7 +451,9 @@ impl core::error::Error for DigestTextError {}
 /// - [`DigestTextError::Missing`] when the text is empty.
 /// - [`DigestTextError::Unlabeled`] when there is no colon and so no label.
 /// - [`DigestTextError::UnknownLabel`] when the text before the colon is not `sha256`.
-/// - [`DigestTextError::NotHex`] when the text after the colon is not exactly 64 hex characters.
+/// - [`DigestTextError::WrongLength`] when the text after the colon is not exactly 64 characters.
+///   The length is counted in bytes, so a character outside ASCII counts more than once.
+/// - [`DigestTextError::NotHex`] when a byte after the colon is not hexadecimal.
 ///
 /// # Examples
 ///
@@ -332,7 +464,11 @@ impl core::error::Error for DigestTextError {}
 /// assert_eq!(parse_digest(bare), Err(DigestTextError::Unlabeled));
 /// let merkle = std::format!("merkle-sha256-8k:{bare}");
 /// assert_eq!(parse_digest(&merkle), Err(DigestTextError::UnknownLabel));
-/// assert_eq!(parse_digest("sha256:abc"), Err(DigestTextError::NotHex));
+/// assert_eq!(parse_digest("sha256:abc"), Err(DigestTextError::WrongLength));
+/// assert_eq!(
+///     parse_digest(&std::format!("sha256:{}", "g".repeat(64))),
+///     Err(DigestTextError::NotHex)
+/// );
 /// assert!(parse_digest(&std::format!("sha256:{bare}")).is_ok());
 /// ```
 ///
@@ -353,17 +489,20 @@ fn parse_digest_bytes(text: &[u8]) -> Result<Digest, DigestTextError> {
     if text[..colon] != *SHA256_LABEL.as_bytes() {
         return Err(DigestTextError::UnknownLabel);
     }
-    parse_hex(&text[colon + 1..]).ok_or(DigestTextError::NotHex)
+    let value = &text[colon + 1..];
+    if value.len() != DIGEST_BYTES * 2 {
+        return Err(DigestTextError::WrongLength);
+    }
+    parse_hex(value).ok_or(DigestTextError::NotHex)
 }
 
 /// Parse 64 hex characters back into a digest: the part of [`parse_digest`] after the label.
 ///
 /// Private, so nothing outside this crate can read a digest without its label. Strict, because a
 /// caller that cannot parse its text must not silently accept an empty digest.
+///
+/// The caller passes exactly 64 bytes: `parse_digest_bytes` checks the length first.
 fn parse_hex(bytes: &[u8]) -> Option<Digest> {
-    if bytes.len() != DIGEST_BYTES * 2 {
-        return None;
-    }
     let nibble = |c: u8| match c {
         b'0'..=b'9' => Some(c - b'0'),
         b'a'..=b'f' => Some(c - b'a' + 10),
@@ -374,7 +513,7 @@ fn parse_hex(bytes: &[u8]) -> Option<Digest> {
     for (i, slot) in out.iter_mut().enumerate() {
         *slot = (nibble(bytes[i * 2])? << 4) | nibble(bytes[i * 2 + 1])?;
     }
-    Some(out)
+    Some(Digest::from(out))
 }
 
 #[cfg(test)]
@@ -474,13 +613,23 @@ mod tests {
         assert_eq!(parse_digest(text), Ok(d));
         assert_eq!(
             parse_digest("sha256:abc"),
-            Err(DigestTextError::NotHex),
+            Err(DigestTextError::WrongLength),
             "a short string is not a digest"
         );
         assert_eq!(
             parse_digest(&std::format!("sha256:{}", "g".repeat(64))),
             Err(DigestTextError::NotHex),
             "non-hex characters must not parse as zeros"
+        );
+        assert_eq!(
+            parse_digest(&std::format!("sha256:{}é", "a".repeat(63))),
+            Err(DigestTextError::WrongLength),
+            "64 characters are 65 bytes when one is outside ASCII"
+        );
+        assert_eq!(
+            parse_digest(&std::format!("sha256:{}é", "a".repeat(62))),
+            Err(DigestTextError::NotHex),
+            "63 characters are 64 bytes when one is outside ASCII"
         );
         assert_eq!(parse_digest(""), Err(DigestTextError::Missing));
     }
@@ -500,10 +649,10 @@ mod tests {
                 "{label:?} is not the label this reader knows"
             );
         }
-        // The colon is the separator, so a second one belongs to the value and fails as hex.
+        // The colon is the separator, so a second one belongs to the value, which is 65 characters.
         assert_eq!(
             parse_digest(&std::format!("sha256::{hexed}")),
-            Err(DigestTextError::NotHex)
+            Err(DigestTextError::WrongLength)
         );
     }
 
@@ -514,7 +663,7 @@ mod tests {
         let lower = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         let upper = std::format!("sha256:{}", lower[7..].to_uppercase());
         assert_eq!(parse_digest(&upper), parse_digest(lower));
-        assert_eq!(parse_digest(&upper).unwrap()[0], 0xBA);
+        assert_eq!(parse_digest(&upper).unwrap().as_ref()[0], 0xBA);
     }
 
     /// Each refusal says what it refused, in the words a diagnostic prints.
@@ -530,8 +679,12 @@ mod tests {
             "the digest label is not sha256"
         );
         assert_eq!(
+            DigestTextError::WrongLength.to_string(),
+            "the digest is not 64 characters"
+        );
+        assert_eq!(
             DigestTextError::NotHex.to_string(),
-            "the digest is not 64 hexadecimal characters"
+            "the digest has a character that is not hexadecimal"
         );
     }
 
@@ -540,6 +693,32 @@ mod tests {
     fn the_error_type_is_a_standard_error() {
         fn assert_error<E: core::error::Error>() {}
         assert_error::<DigestTextError>();
+    }
+
+    /// The conversions out of a digest and into one give back the same bytes.
+    #[test]
+    fn a_digest_converts_to_and_from_its_bytes() {
+        let bytes = [7u8; DIGEST_BYTES];
+        let digest = Digest::from(bytes);
+        assert_eq!(digest.as_ref(), bytes);
+        assert_eq!(<[u8; DIGEST_BYTES]>::from(digest), bytes);
+    }
+
+    /// The common traits are present: debug printing for the hasher and hashing for the error.
+    #[test]
+    fn the_common_traits_are_present() {
+        fn assert_debug<T: core::fmt::Debug>() {}
+        fn assert_hash_eq<T: core::hash::Hash + Eq>() {}
+        assert_debug::<Sha256>();
+        assert_hash_eq::<DigestTextError>();
+        assert_eq!(
+            std::format!("{:?}", {
+                let mut h = Sha256::new();
+                h.update(b"x");
+                h
+            }),
+            "Sha256 { ... }"
+        );
     }
 }
 
@@ -556,7 +735,8 @@ mod verification {
     #[kani::proof]
     #[kani::unwind(72)]
     fn every_digest_reads_back_as_itself() {
-        let digest: Digest = kani::any();
+        let bytes: [u8; DIGEST_BYTES] = kani::any();
+        let digest = Digest::from(bytes);
         kani::assert(
             parse_digest_bytes(&digest_text(&digest)) == Ok(digest),
             "a digest written as text reads back as the same digest",

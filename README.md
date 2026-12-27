@@ -16,30 +16,36 @@ digest. This crate provides that hash in portable scalar Rust, with `Sha256` for
 and `sha256` for one contiguous slice, plus the text form a program writes: the label `sha256`, a
 colon, and 64 lowercase hex characters. `digest_text` writes it and `parse_digest` reads it back.
 
-The parser is strict on purpose. It refuses an empty field, bare hex with no label, a label other
-than `sha256`, and a value that is not exactly 64 hex characters, each as its own
-`DigestTextError`. It accepts hex in either case, because a person may paste a digest from a tool
-that prints capitals. `hex` produces the bare 64 characters for a human comparing against
-`sha256sum`; the parser does not accept that form. The design note `docs/digest-text.md` gives the
-format and its refusals.
+The parser is strict on purpose. It refuses an empty field, bare hex, a label other than `sha256`,
+a value that is not 64 bytes long, and a value with a character that is not hexadecimal, each as
+its own `DigestTextError`. It accepts hex in either case, because a person may paste a digest
+from a tool that prints capitals. `hex` produces the bare 64 characters for a human comparing
+against `sha256sum`; the parser does not accept that form. The design note `docs/digest-text.md`
+gives the format and its refusals.
 
 ## EXAMPLES
 
 ```rust
 use sha256_digest::{digest_text, parse_digest, sha256, Sha256};
 
-let digest = sha256(b"abc");
-assert_eq!(digest[..4], [0xba, 0x78, 0x16, 0xbf]);
+fn main() -> Result<(), Box<dyn core::error::Error>> {
+    let digest = sha256(b"abc");
+    assert_eq!(digest.as_ref()[..4], [0xba, 0x78, 0x16, 0xbf]);
 
-let mut hasher = Sha256::new();
-hasher.update(b"a");
-hasher.update(b"bc");
-assert_eq!(hasher.finalize(), digest);
+    let mut hasher = Sha256::new();
+    hasher.update(b"a");
+    hasher.update(b"bc");
+    assert_eq!(hasher.finalize(), digest);
 
-let text = digest_text(&digest);
-let text = core::str::from_utf8(&text).unwrap();
-assert_eq!(parse_digest(text), Ok(digest));
-assert!(parse_digest("sha256:abc").is_err());
+    let text = digest_text(&digest);
+    let text = core::str::from_utf8(&text)?;
+    assert_eq!(parse_digest(text)?, digest);
+    assert_eq!(
+        parse_digest("sha256:abc"),
+        Err(sha256_digest::DigestTextError::WrongLength)
+    );
+    Ok(())
+}
 ```
 
 ## What is proven
@@ -69,9 +75,9 @@ changes the digest; it does not measure how many output bits change. The text te
 trip, the refusals, uppercase hex, and each error message.
 
 No fuzz target exists. The crate has no `unsafe`, and its only parser has the two harnesses above;
-`parse_hex` checks the length before it indexes, so a fuzzer of the parser would reach no code the
-proofs do not already cover. The compression function and the streaming state have no proof, so a
-fuzzer of the public interface would reach code the proofs do not cover.
+`parse_digest_bytes` checks the length before `parse_hex` indexes, so a fuzzer of the parser would
+reach no code the proofs do not already cover. The compression function and the streaming state
+have no proof, so a fuzzer of the public interface would reach code the proofs do not cover.
 
 ## Building and testing
 
@@ -86,8 +92,9 @@ release tag in `Cargo.toml`:
 sha256_digest = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/sha256_digest", tag = "v0.1.0-pre.1" }
 ```
 
-Until the [tags page](https://github.com/partsfoundry/sha256_digest/tags) lists that tag, use
-`rev = "<full commit hash>"` in place of `tag`.
+This page describes `main`. At the tag `v0.1.0-pre.1`, `Digest` is a plain array and
+`DigestTextError` has no `WrongLength`, so the examples above need `main`. To depend on `main`,
+use `rev = "<full commit hash>"` in place of `tag`.
 
 Run `cargo doc --no-deps --open` in a checkout to read the interface documentation.
 
