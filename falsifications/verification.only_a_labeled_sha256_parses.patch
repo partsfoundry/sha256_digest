@@ -13,7 +13,7 @@ Region: 1 src/lib.rs parse_digest_bytes sha256:7cbe68415f1c4a6a8b17aa3cdc3b77bfb
 diff --git a/src/lib.rs b/src/lib.rs
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -387,11 +387,11 @@
+@@ -483,11 +483,11 @@
      let Some(colon) = text.iter().position(|&b| b == b':') else {
          return Err(DigestTextError::Unlabeled);
      };
