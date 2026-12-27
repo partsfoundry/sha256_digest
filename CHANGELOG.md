@@ -9,6 +9,7 @@ sentence beside it.
   Convert with `From` and read the bytes with `as_ref`.
 - Breaking: `DigestTextError::WrongLength` reports a value that is not 64 characters. `NotHex`
   reports only a character that is not hexadecimal.
+- `Sha256` implements `Debug`, and `DigestTextError` implements `Hash`.
 
 ## 0.1.0-pre.1
 

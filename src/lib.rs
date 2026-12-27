@@ -100,6 +100,12 @@ impl Default for Sha256 {
     }
 }
 
+impl core::fmt::Debug for Sha256 {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("Sha256 { ... }")
+    }
+}
+
 impl Sha256 {
     /// The initial state: `H0` loaded, no bytes absorbed yet.
     #[must_use]
@@ -310,7 +316,7 @@ pub fn digest_text(digest: &Digest) -> [u8; DIGEST_TEXT_BYTES] {
 /// damaged are three different pieces of news.
 ///
 /// Name: ratified 2026-12-18 (UTC).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum DigestTextError {
     /// There is no digest at all: an empty field, or an empty line.
@@ -593,6 +599,26 @@ mod tests {
         let digest = Digest::from(bytes);
         assert_eq!(digest.as_ref(), bytes);
         assert_eq!(<[u8; DIGEST_BYTES]>::from(digest), bytes);
+    }
+
+    /// The common traits are present: debug printing for the hasher and hashing for the error.
+    #[test]
+    fn the_common_traits_are_present() {
+        fn assert_debug<T: core::fmt::Debug>() {}
+        fn assert_hash_eq<T: core::hash::Hash + Eq>() {}
+        assert_debug::<Sha256>();
+        assert_hash_eq::<DigestTextError>();
+        assert_eq!(
+            std::format!(
+                "{:?}",
+                {
+                    let mut h = Sha256::new();
+                    h.update(b"x");
+                    h
+                }
+            ),
+            "Sha256 { ... }"
+        );
     }
 }
 
