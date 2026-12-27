@@ -28,9 +28,36 @@ pub const DIGEST_BYTES: usize = 32;
 
 /// The measurement of a byte string: the SHA-256 of all of it.
 ///
-/// The type does not carry its algorithm. The text form ([`digest_text`], [`parse_digest`]) carries
-/// the label, and a digest from another algorithm gets its own type rather than a variant here.
-pub type Digest = [u8; DIGEST_BYTES];
+/// The type is a newtype over 32 bytes, so a SHA-256 digest cannot be confused with any other
+/// 32-byte array. It does not carry its algorithm: the text form ([`digest_text`], [`parse_digest`])
+/// carries the label, and a digest from another algorithm gets its own type rather than a variant
+/// here.
+///
+/// The bytes convert with `AsRef<[u8]>`, `From<[u8; DIGEST_BYTES]>` and
+/// `From<Digest> for [u8; DIGEST_BYTES]`. The derived `Debug` prints the bytes as decimal
+/// numbers.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct Digest {
+    bytes: [u8; DIGEST_BYTES],
+}
+
+impl AsRef<[u8]> for Digest {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
+
+impl From<[u8; DIGEST_BYTES]> for Digest {
+    fn from(bytes: [u8; DIGEST_BYTES]) -> Self {
+        Self { bytes }
+    }
+}
+
+impl From<Digest> for [u8; DIGEST_BYTES] {
+    fn from(digest: Digest) -> Self {
+        digest.bytes
+    }
+}
 
 /// The round constants of SHA-256 (FIPS 180-4 section 4.2.2): the first 32 bits of the fractional
 /// parts of the cube roots of the first 64 primes.
@@ -143,7 +170,7 @@ impl Sha256 {
         for (i, word) in self.h.iter().enumerate() {
             out[i * 4..i * 4 + 4].copy_from_slice(&word.to_be_bytes());
         }
-        out
+        Digest::from(out)
     }
 
     /// One 64-byte block through the compression function (FIPS 180-4 section 6.2.2).
@@ -204,11 +231,11 @@ impl Sha256 {
 /// // The NIST SHA-256 example for "abc", which is what pins this implementation.
 /// let d = sha256(b"abc");
 /// assert_eq!(
-///     d[..4],
+///     d.as_ref()[..4],
 ///     [0xba, 0x78, 0x16, 0xbf],
 /// );
 /// // The empty input is the other classic vector, and the one an off-by-one padding bug fails.
-/// assert_eq!(sha256(b"")[..4], [0xe3, 0xb0, 0xc4, 0x42]);
+/// assert_eq!(sha256(b"").as_ref()[..4], [0xe3, 0xb0, 0xc4, 0x42]);
 /// ```
 #[must_use]
 pub fn sha256(bytes: &[u8]) -> Digest {
@@ -225,7 +252,7 @@ pub fn sha256(bytes: &[u8]) -> Digest {
 pub fn hex(digest: &Digest) -> [u8; DIGEST_BYTES * 2] {
     const HEXDIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut out = [0u8; DIGEST_BYTES * 2];
-    for (i, byte) in digest.iter().enumerate() {
+    for (i, byte) in digest.as_ref().iter().enumerate() {
         out[i * 2] = HEXDIGITS[(byte >> 4) as usize];
         out[i * 2 + 1] = HEXDIGITS[(byte & 0xf) as usize];
     }
@@ -374,7 +401,7 @@ fn parse_hex(bytes: &[u8]) -> Option<Digest> {
     for (i, slot) in out.iter_mut().enumerate() {
         *slot = (nibble(bytes[i * 2])? << 4) | nibble(bytes[i * 2 + 1])?;
     }
-    Some(out)
+    Some(Digest::from(out))
 }
 
 #[cfg(test)]
@@ -514,7 +541,7 @@ mod tests {
         let lower = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         let upper = std::format!("sha256:{}", lower[7..].to_uppercase());
         assert_eq!(parse_digest(&upper), parse_digest(lower));
-        assert_eq!(parse_digest(&upper).unwrap()[0], 0xBA);
+        assert_eq!(parse_digest(&upper).unwrap().as_ref()[0], 0xBA);
     }
 
     /// Each refusal says what it refused, in the words a diagnostic prints.
@@ -541,6 +568,15 @@ mod tests {
         fn assert_error<E: core::error::Error>() {}
         assert_error::<DigestTextError>();
     }
+
+    /// The conversions out of a digest and into one give back the same bytes.
+    #[test]
+    fn a_digest_converts_to_and_from_its_bytes() {
+        let bytes = [7u8; DIGEST_BYTES];
+        let digest = Digest::from(bytes);
+        assert_eq!(digest.as_ref(), bytes);
+        assert_eq!(<[u8; DIGEST_BYTES]>::from(digest), bytes);
+    }
 }
 
 #[cfg(kani)]
@@ -556,7 +592,8 @@ mod verification {
     #[kani::proof]
     #[kani::unwind(72)]
     fn every_digest_reads_back_as_itself() {
-        let digest: Digest = kani::any();
+        let bytes: [u8; DIGEST_BYTES] = kani::any();
+        let digest = Digest::from(bytes);
         kani::assert(
             parse_digest_bytes(&digest_text(&digest)) == Ok(digest),
             "a digest written as text reads back as the same digest",

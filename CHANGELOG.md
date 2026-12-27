@@ -3,6 +3,11 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- Breaking: `Digest` is a struct over 32 private bytes and no longer an alias for `[u8; 32]`.
+  Convert with `From` and read the bytes with `as_ref`.
+
 ## 0.1.0-pre.1
 
 - First version, tagged `v0.1.0-pre.1`. The crate is not on crates.io; a caller pins it from git by

@@ -29,7 +29,7 @@ format and its refusals.
 use sha256_digest::{digest_text, parse_digest, sha256, Sha256};
 
 let digest = sha256(b"abc");
-assert_eq!(digest[..4], [0xba, 0x78, 0x16, 0xbf]);
+assert_eq!(digest.as_ref()[..4], [0xba, 0x78, 0x16, 0xbf]);
 
 let mut hasher = Sha256::new();
 hasher.update(b"a");
