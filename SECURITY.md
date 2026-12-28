@@ -17,6 +17,4 @@ The compression function, the streaming state and the bit-flip check rest on tes
 ## Supported versions
 
 The newest release tag. Use the crate as a git dependency pinned to that tag, and move the pin to
-take a fix. Until the [tags page](https://github.com/partsfoundry/sha256_digest/tags) lists a tag,
-pin a full commit hash. Run `cargo doc --no-deps --open` in a
-checkout to read the interface documentation.
+take a fix. Run `cargo doc --no-deps --open` in a checkout to read the interface documentation.
