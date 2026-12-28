@@ -89,12 +89,11 @@ The crate is not on crates.io. To use it from another project, add a git depende
 release tag in `Cargo.toml`:
 
 ```toml
-sha256_digest = { version = "0.1.0-pre.1", git = "https://github.com/partsfoundry/sha256_digest", tag = "v0.1.0-pre.1" }
+sha256_digest = { version = "0.1.0-pre.2", git = "https://github.com/partsfoundry/sha256_digest", tag = "v0.1.0-pre.2" }
 ```
 
-This page describes `main`. At the tag `v0.1.0-pre.1`, `Digest` is a plain array and
-`DigestTextError` has no `WrongLength`, so the examples above need `main`. To depend on `main`,
-use `rev = "<full commit hash>"` in place of `tag`.
+This page describes `main`. Until the [tags page](https://github.com/partsfoundry/sha256_digest/tags)
+lists `v0.1.0-pre.2`, use `rev = "<full commit hash>"` in place of `tag`.
 
 Run `cargo doc --no-deps --open` in a checkout to read the interface documentation.
 

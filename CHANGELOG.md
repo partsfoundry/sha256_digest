@@ -3,7 +3,7 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
-## Unreleased
+## 0.1.0-pre.2
 
 - Breaking: `Digest` is a struct over 32 private bytes and no longer an alias for `[u8; 32]`.
   Convert with `From` and read the bytes with `as_ref`.
